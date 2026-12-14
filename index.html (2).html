@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Telecalling CRM</title>
+<meta name="claude:search" content="A telecalling CRM for real estate lead follow-up. Add leads with name and phone, log call outcomes and notes, set follow-up dates, filter by status, tap to call or WhatsApp. Clean light and dark layout, works on phone.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f5f6f4;--card:#fff;--ink:#1b2b27;--mute:#6a7a75;--line:#dfe5e2;--brand:#0f6b5c;--brand2:#e7f3f0;--warn:#b45309;--bad:#b42318;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121816;--card:#1b2421;--ink:#e8efec;--mute:#93a39d;--line:#2d3935;--brand:#3fb9a3;--brand2:#1f3530;--warn:#f0a050;--bad:#f27d70}}
+:root[data-theme="dark"]{--bg:#121816;--card:#1b2421;--ink:#e8efec;--mute:#93a39d;--line:#2d3935;--brand:#3fb9a3;--brand2:#1f3530;--warn:#f0a050;--bad:#f27d70}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0 0 2px}.sub{color:var(--mute);margin:0 0 14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+.stat b{display:block;font-size:20px}.stat span{color:var(--mute);font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+input,select{flex:1 1 150px;min-width:0}textarea{width:100%;min-height:70px}
+button{cursor:pointer}button.p{background:var(--brand);border-color:var(--brand);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.lead{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:8px}
+.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.name{font-weight:600;font-size:16px}.ph{color:var(--mute)}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--brand2);color:var(--brand)}
+.tag.Not\ interested{color:var(--bad)}.tag.Call\ back{color:var(--warn)}
+.meta{color:var(--mute);font-size:13px;margin:4px 0}.due{color:var(--bad);font-weight:600}
+.note{white-space:pre-wrap;font-size:14px;margin:6px 0}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.acts a{text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px}
+.acts a.c{background:var(--brand);border-color:var(--brand);color:#fff}
+details summary{cursor:pointer;color:var(--brand);margin-top:8px}
+.empty{text-align:center;color:var(--mute);padding:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Telecalling CRM</h1>
+<p class="sub">Add leads, call them, log what happened, and never miss a follow-up.</p>
+<div class="stats" id="stats"></div>
+
+<div class="panel">
+<div class="row">
+<input id="n" placeholder="Lead name" aria-label="Lead name">
+<input id="p" placeholder="Phone number" inputmode="tel" aria-label="Phone number">
+<input id="r" placeholder="Project / interest (optional)" aria-label="Project">
+<button class="p" id="add">Add lead</button>
+</div>
+<details><summary>Import many leads</summary>
+<p class="meta">One lead per line: name, phone, project (project optional).</p>
+<textarea id="bulk" placeholder="Ravi Kumar, 9876543210, Silpa Aranya"></textarea>
+<button id="imp">Import leads</button>
+</details>
+</div>
+
+<div class="row" style="margin-bottom:12px">
+<input id="q" placeholder="Search name, phone or note" aria-label="Search">
+<select id="f" aria-label="Filter by status"></select>
+<select id="s" aria-label="Sort"><option value="new">Newest first</option><option value="due">Follow-up date</option><option value="name">Name A–Z</option></select>
+<button id="th">Light / dark</button>
+</div>
+<div id="list"></div>
+</div>
+
+<script>
+var STATUS=["New","Contacted","Interested","Call back","Site visit","Booked","Not interested"];
+var leads=[];
+function load(){try{leads=JSON.parse(localStorage.getItem("tc_leads")||"[]")}catch(e){leads=[]}}
+function save(){try{localStorage.setItem("tc_leads",JSON.stringify(leads))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function digits(p){return String(p).replace(/[^\d+]/g,"")}
+function wa(p){var d=digits(p).replace(/^\+/,"");if(d.length===10)d="91"+d;return d}
+function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function addLead(n,p,r){n=(n||"").trim();p=(p||"").trim();if(!n||!p)return false;
+leads.unshift({id:Date.now()+Math.random(),name:n,phone:p,project:(r||"").trim(),status:"New",follow:"",note:"",calls:0,last:"",created:today()});return true}
+$("add").onclick=function(){if(addLead($("n").value,$("p").value,$("r").value)){$("n").value=$("p").value=$("r").value="";save();render()}else{$("n").focus()}};
+$("imp").onclick=function(){var c=0;$("bulk").value.split("\n").forEach(function(l){var a=l.split(",");if(addLead(a[0],a[1],a[2]))c++});$("bulk").value="";save();render()};
+$("th").onclick=function(){var r=document.documentElement,d=matchMedia("(prefers-color-scheme: dark)").matches;var cur=r.getAttribute("data-theme")||(d?"dark":"light");r.setAttribute("data-theme",cur==="dark"?"light":"dark")};
+["q","f","s"].forEach(function(i){$(i).oninput=render});
+$("f").innerHTML='<option value="">All statuses</option><option value="__due">Follow-up due</option>'+STATUS.map(function(s){return"<option>"+s+"</option>"}).join("");
+function upd(id,k,v){leads.forEach(function(l){if(l.id===id){l[k]=v}});save();render()}
+function logCall(id){leads.forEach(function(l){if(l.id===id){l.calls++;l.last=today();if(l.status==="New")l.status="Contacted"}});save();render()}
+function del(id){if(!confirm_(id))return}
+var pendingDel=null;
+function confirm_(id){if(pendingDel===id){leads=leads.filter(function(l){return l.id!==id});pendingDel=null;save();render();return true}pendingDel=id;render();return false}
+function render(){
+var t=today(),q=$("q").value.toLowerCase(),f=$("f").value,s=$("s").value;
+var due=leads.filter(function(l){return l.follow&&l.follow<=t&&l.status!=="Booked"&&l.status!=="Not interested"}).length;
+$("stats").innerHTML=[["Total leads",leads.length],["Follow-ups due",due],["Interested",leads.filter(function(l){return l.status==="Interested"||l.status==="Site visit"}).length],["Booked",leads.filter(function(l){return l.status==="Booked"}).length],["Calls made",leads.reduce(function(a,l){return a+l.calls},0)]].map(function(x){return'<div class="stat"><b>'+x[1]+"</b><span>"+x[0]+"</span></div>"}).join("");
+var v=leads.filter(function(l){
+if(f==="__due"&&!(l.follow&&l.follow<=t))return false;
+if(f&&f!=="__due"&&l.status!==f)return false;
+return !q||(l.name+" "+l.phone+" "+l.note+" "+l.project).toLowerCase().indexOf(q)>-1});
+if(s==="name")v.sort(function(a,b){return a.name.localeCompare(b.name)});
+if(s==="due")v.sort(function(a,b){return (a.follow||"9999").localeCompare(b.follow||"9999")});
+if(!v.length){$("list").innerHTML='<div class="empty">No leads here yet. Add a lead above to start calling.</div>';return}
+$("list").innerHTML=v.map(function(l){
+var od=l.follow&&l.follow<=t;
+return'<div class="lead"><div class="top"><div><span class="name">'+esc(l.name)+'</span> <span class="ph">'+esc(l.phone)+'</span></div><span class="tag '+esc(l.status)+'">'+esc(l.status)+"</span></div>"
++'<div class="meta">'+(l.project?esc(l.project)+" · ":"")+l.calls+" call(s)"+(l.last?" · last "+l.last:"")+(l.follow?' · follow-up <span class="'+(od?"due":"")+'">'+l.follow+"</span>":"")+"</div>"
++(l.note?'<div class="note">'+esc(l.note)+"</div>":"")
++'<div class="acts"><a class="c" href="tel:'+esc(digits(l.phone))+'" data-call="'+l.id+'">Call</a><a href="https://wa.me/'+wa(l.phone)+'" target="_blank" rel="noopener">WhatsApp</a>'
++'<button data-del="'+l.id+'">'+(pendingDel===l.id?"Tap again to delete":"Delete")+"</button></div>"
++"<details><summary>Update after call</summary><div class=\"row\" style=\"margin-top:8px\">"
++'<select data-st="'+l.id+'" aria-label="Status">'+STATUS.map(function(x){return"<option"+(x===l.status?" selected":"")+">"+x+"</option>"}).join("")+"</select>"
++'<input type="date" data-fu="'+l.id+'" value="'+l.follow+'" aria-label="Follow-up date"></div>'
++'<textarea data-nt="'+l.id+'" placeholder="Call notes (budget, location, reaction...)" aria-label="Notes" style="margin-top:8px">'+esc(l.note)+"</textarea></details></div>"}).join("")}
+$("list").addEventListener("click",function(e){var c=e.target.closest("[data-call]");if(c){logCall(+c.dataset.call);return}
+var d=e.target.closest("[data-del]");if(d){confirm_(+d.dataset.del)}});
+$("list").addEventListener("change",function(e){var t=e.target;
+if(t.dataset.st)upd(+t.dataset.st,"status",t.value);
+if(t.dataset.fu)upd(+t.dataset.fu,"follow",t.value);
+if(t.dataset.nt)upd(+t.dataset.nt,"note",t.value)});
+load();render();
+</script>
+</body>
+</html>
